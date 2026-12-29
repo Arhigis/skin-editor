@@ -1,6 +1,9 @@
 # Skin Editor
 Unofficial Minecraft skin editor for Windows.
 Not affiliated with Mojang or Microsoft.
+<img width="1084" height="870" alt="изображение" src="https://github.com/user-attachments/assets/1b3ec073-4dd0-4fba-99c0-44873b42a37b" />
+<img width="1078" height="865" alt="изображение" src="https://github.com/user-attachments/assets/f145f6ee-b98d-4c89-9365-90788525e9ae" />
+<img width="345" height="327" alt="изображение" src="https://github.com/user-attachments/assets/1bdadc7a-3250-4fab-b126-0d68668b0889" />
 
 ## Features
 - Paint on the 2D layout or directly on the 3D model
