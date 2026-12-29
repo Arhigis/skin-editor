@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор скинов</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#131518;color:#E4E6EB;font:13px "Segoe UI",sans-serif;user-select:none}
+.card{background:#1E2126;border:1px solid #2C313A;border-radius:10px;padding:8px}
+.bar,.group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bar{margin-bottom:10px;gap:10px}
+button,.file{font:inherit;color:inherit;background:#2B2F36;border:0;border-radius:8px;padding:8px 11px;cursor:pointer}
+button:hover,.file:hover{background:#383D47}
+button.on,#save{background:#2E7D32}
+svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:2}
+input[type=color]{width:36px;height:34px;border:0;background:none;padding:0}
+#palette button,#recent button{width:22px;height:22px;padding:0;border:1px solid #2C313A}
+main{display:flex;gap:10px;align-items:flex-start}
+#left{width:min(calc(100vh - 210px),55vw)}
+#sheet{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;background:repeating-conic-gradient(#1A1D21 0 25%,#22262C 0 50%) 0 0/20px 20px}
+#right{flex:1;min-width:300px}
+#stage{position:relative;height:calc(100vh - 350px);min-height:320px}
+#view{position:absolute;width:100%;height:100%;touch-action:none}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;pointer-events:none;display:none;text-shadow:0 0 3px #000}
+.fly #cross{display:block}
+.only3d #left{display:none}.only2d #right{display:none}
+.only3d #stage{height:calc(100vh - 290px)}
+.hint{color:#8A919E;margin:6px 2px}
+#body{display:grid;grid-template-columns:repeat(4,22px);gap:2px;justify-content:center}
+#body button{padding:0;border-radius:3px;background:#2E7D32;height:32px}
+#body button.off{background:#2B2F36}
+.switch{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px}
+.switch input{appearance:none;width:38px;height:22px;border-radius:11px;background:#383D47;position:relative;cursor:pointer}
+.switch input:checked{background:#3BA55D}
+.switch input::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:3px;left:3px}
+.switch input:checked::after{left:19px}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+.bar{flex:none;gap:6px;margin-bottom:8px}
+.bar .card{padding:5px}
+main{flex:1;min-height:0;align-items:stretch}
+#left{width:auto;align-self:flex-start;flex:none}
+#right{display:flex;flex-direction:column;min-height:0}
+.only2d #right{display:none}
+#stage,.only3d #stage{flex:1;height:auto;min-height:0}
+#corner{position:absolute;left:4px;bottom:4px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.switch{margin:0}
+#q{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#2B2F36;text-align:center;line-height:24px;cursor:help}
+#help{display:none;position:absolute;right:0;top:28px;width:230px;padding:8px;background:#2B2F36;border-radius:8px;text-align:left;line-height:1.4;z-index:2}
+#q:hover #help,.fly #help{display:block}
+#body{display:block;position:absolute;right:6px;bottom:6px;width:54px;height:102px}
+#body button{position:absolute;padding:0;border-radius:2px}
+button:active{transform:scale(.93);background:#3BA55D}
+#color{width:36px;height:34px;border:2px solid #E4E6EB}
+.pop{display:none;position:fixed;z-index:20;background:#1E2126;border:1px solid #2C313A;border-radius:10px;padding:12px;width:260px;box-shadow:0 8px 30px #000a}
+.pop.open{display:flex;flex-direction:column;gap:8px}
+#picker{left:12px;top:60px}
+#settings{right:12px;top:60px;max-height:85vh;overflow:auto}
+#sv{width:100%;height:150px;cursor:crosshair;touch-action:none}
+#hue{-webkit-appearance:none;height:12px;border-radius:6px;background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}
+.pop input[type=text],.pop select{background:#2B2F36;color:inherit;border:0;border-radius:6px;padding:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#settings input[type=range]{width:100px}
+#saved{display:flex;flex-wrap:wrap;gap:4px}
+#saved button{width:22px;height:22px;padding:0}
+#top{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+#top .card{padding:4px}
+#tools{width:92px;flex:none;overflow-y:auto;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:7px}
+#tools>*{flex:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:4px;justify-items:center}
+#tools .two svg{margin:auto}
+#tools>button{padding:6px 2px}
+#tools hr{width:100%;border:0;border-top:1px solid #2C313A;margin:2px 0}
+#tools #color{align-self:center;padding:0;height:36px;width:48px}
+#tools #palette{padding:0;border:0;background:none}
+#mine button{width:22px;height:22px;padding:0;border-radius:6px;border:2px solid #8A919E}
+#viewbar{margin-bottom:8px}
+#viewbar .card{padding:3px}
+#viewbar button{padding:6px 9px}
+.only2d #right{display:flex;flex:none;width:200px;min-width:0;align-self:flex-start}
+.only2d #stage{display:none}
+input[type=range]{accent-color:#3BA55D}
+#hue::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#3BA55D;border:3px solid #fff}
+#tools{overflow-x:hidden;padding:7px 5px}
+#tools>*,#tools .two>*{min-width:0}
+#home{position:fixed;inset:0;z-index:15;background:#131518;overflow:auto;padding:24px}
+#home[hidden]{display:none}
+#home input{background:#2B2F36;color:inherit;border:0;border-radius:8px;padding:9px;width:230px}
+.row2{display:flex;flex-wrap:wrap;gap:8px}
+#cards{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+.proj{width:150px;text-align:center;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.proj canvas{width:96px;height:192px;margin:auto;image-rendering:pixelated;cursor:pointer}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{padding:5px 8px}
+.tab{display:flex;flex-direction:column;gap:8px}
+.tab[hidden]{display:none}
+#settings{width:320px}
+#save{background:#2B2F36;box-shadow:inset 0 0 0 1px #3BA55D}
+#labels.on,#grid.on{background:#2B2F36;box-shadow:inset 0 -2px 0 #3BA55D}
+#viewbar .card{border-color:#5a6372;background:#131518}
+#viewbar [data-layer].on{background:#3BA55D;font-weight:600}
+#mine #plus{border:1px dashed #8A919E;background:none;line-height:1;font-size:16px}
+</style>
+</head>
+<body>
+<div class="bar">
+ <div class="group card"><button data-tool="pen" title="Карандаш (B)"><svg viewBox="0 0 24 24"><path d="M4 20l4-1L20 7l-3-3L5 16z"/></svg></button><button data-tool="erase" title="Ластик (E)"><svg viewBox="0 0 24 24"><path d="M8 20h12M4 15l10-11 6 6-9 10H8z"/></svg></button><button data-tool="fill" title="Заливка (G)"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7zM20 16v4"/></svg></button><button data-tool="pick" title="Пипетка (I)"><svg viewBox="0 0 24 24"><path d="M4 20l1-4 9-9 3 3-9 9zM13 5l6 6M16 7l3-3"/></svg></button><button id="mirror" title="Симметрия (M)">Зеркало</button></div>
+ <div class="group card"><button id="color" title="Выбрать цвет"></button><span class="group" id="recent"></span></div>
+ <div class="group card"><button id="undo" title="Ctrl+Z">Отменить</button><button id="redo" title="Ctrl+Y">Повторить</button>
+  <label class="file">Открыть PNG<input type="file" id="open" accept="image/png" hidden></label><button id="save">Скачать скин</button></div>
+ <div class="group card">Слой: <button data-layer="base">Основной</button><button data-layer="outer">Второй</button><button data-layer="both" class="on">Оба</button></div>
+ <div class="group card">Окна: <button data-win="only2d">2D</button><button data-win="" class="on">2D + 3D</button><button data-win="only3d">3D</button></div>
+
+ <div class="group card" id="palette"></div>
+ <div class="group card"><button id="dark" title="[">Темнее</button><button id="light" title="]">Светлее</button><button id="labels" class="on">Подписи</button><button id="grid" class="on">Сетка</button><button id="noise" title="N">Шум</button><button id="arms">Руки: 4px</button><button id="gear">⚙ Настройки</button></div>
+</div>
+<div class="pop" id="picker"><canvas id="sv" width="236" height="150"></canvas><input type="range" id="hue" max="359"><canvas id="wheel" width="236" height="236" style="touch-action:none;cursor:crosshair" hidden></canvas>
+ <label class="row">Код <input type="text" id="hex" size="9"></label>
+ <label class="row">Непрозрачность (2 слой) <input type="range" id="alpha" min="10" max="100" value="100" style="width:90px"></label>
+ <button id="keep">Сохранить цвет</button><div id="saved" title="Правый клик удаляет"></div></div>
+<div class="pop" id="settings"><b>Настройки</b>
+ <label class="row">Автосохранение <select id="auto"><option value="0">выключено</option><option value="1">после изменений</option><option value="30">каждые 30 сек</option><option value="60">каждую минуту</option><option value="300">каждые 5 минут</option></select></label>
+ <label class="row">Скорость полёта <input type="range" id="speed" min="1" max="10"></label>
+ <label class="row">Чувствительность мыши <input type="range" id="sens" min="1" max="10"></label>
+ <label class="row">Сила шума <input type="range" id="power" min="4" max="40"></label>
+ <label class="row">Формат кода <select id="fmt"><option value="hex">HEX</option><option value="rgb">RGB</option><option value="hsl">HSL</option></select></label>
+ <label class="row">Вид палитры <select id="picker-kind"><option value="square">квадрат</option><option value="ring">круг (эксперимент)</option></select></label>
+ <b>Управление</b><div id="binds"></div><button id="reset">Сбросить настройки</button></div>
+<div id="home"><h1>Мои скины</h1>
+ <div class="row2"><input type="text" id="pname" placeholder="Название нового скина" maxlength="40"><button id="create" class="on">Создать</button>
+  <label class="file">Импортировать PNG<input type="file" id="imp" accept="image/png" hidden></label><button id="folder">Открыть папку</button><button id="homeGear">⚙ Настройки</button></div>
+ <div class="hint" id="note"></div><div id="cards"></div></div>
+<main>
+ <div id="left" class="card"><canvas id="sheet" width="640" height="640"></canvas><div class="hint" id="hint">Наведи мышку на развёртку.</div></div>
+ <div id="right" class="card">
+  <div id="stage"><canvas id="view"></canvas><div id="cross">+</div>
+  <div id="q">?<div id="help">ЛКМ по модели рисует. ПКМ или перетаскивание фона вращает, колёсико приближает.</div></div>
+  <div id="corner"><button id="flyBtn">Режим полёта (F)</button>
+   <label class="switch"><input type="checkbox" id="outer" checked> Второй слой в 3D</label></div>
+  <div id="body"></div>
+  </div>
+ </div>
+</main>
+
+<script src="three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- Перевод ----------
+const EN={"Редактор скинов": "Skin Editor", "Карандаш": "Pencil", "Ластик": "Eraser", "Заливка": "Fill", "Пипетка": "Eyedropper", "Зеркало": "Mirror", "Шум": "Noise", "Темнее": "Darker", "Светлее": "Lighter", "Подписи": "Labels", "Сетка": "Grid", "Настройки": "Settings", "⚙ Настройки": "⚙ Settings", "Выбрать цвет": "Pick a color", "Отменить": "Undo", "Повторить": "Redo", "Открыть PNG": "Open PNG", "Скачать скин": "Download skin", "Слой:": "Layer:", "Основной": "Base", "Второй": "Outer", "Оба": "Both", "Окна:": "View:", "Код": "Code", "Непрозрачность (2 слой)": "Opacity (outer layer)", "Сохранить цвет": "Save color", "Правый клик удаляет": "Right-click to remove", "Автосохранение": "Autosave", "выключено": "off", "после изменений": "after changes", "каждые 30 сек": "every 30 sec", "каждую минуту": "every minute", "каждые 5 минут": "every 5 minutes", "Скорость полёта": "Flight speed", "Чувствительность мыши": "Mouse sensitivity", "Сила шума": "Noise strength", "Формат кода": "Color code format", "Вид палитры": "Color picker style", "квадрат": "square", "круг (эксперимент)": "wheel (experimental)", "Управление": "Controls", "Сбросить настройки": "Reset settings", "Мои скины": "My skins", "Название нового скина": "New skin name", "Создать": "Create", "Импортировать PNG": "Import PNG", "Открыть папку": "Open folder", "Наведи мышку на развёртку.": "Hover over the skin layout.", "Пустое место: в игре не видно.": "Empty area: not visible in game.", "Режим полёта (F)": "Flight mode (F)", "Режим полёта": "Flight mode", "Второй слой в 3D": "Outer layer in 3D", "ЛКМ по модели рисует. ПКМ или перетаскивание фона вращает, колёсико приближает.": "Left-click the model to paint. Right-drag or drag the background to rotate, scroll to zoom.", "WASD летать, пробел вверх, Shift вниз, ЛКМ рисовать, Esc выйти.": "WASD to fly, Space up, Shift down, left-click to paint, Esc to exit.", "Скины лежат в папке «Документы → SkinEditor».": "Skins are stored in Documents → SkinEditor.", "Замени также main.js и добавь preload.js, чтобы скины сохранялись в папку.": "Also replace main.js and add preload.js to save skins to a folder.", "Открыть": "Open", "Удалить": "Delete", "Точно удалить?": "Really delete?", "⌂ Проекты": "⌂ Projects", "Сохранить": "Save", "Сохранено ✓": "Saved ✓", "Размер интерфейса": "Interface size", "Общие": "General", "Кисть и цвет": "Brush and color", "Шаблон": "Template", "Сделать открытый скин шаблоном": "Use open skin as template", "Вернуть стандартный шаблон": "Restore default template", "С него начинается каждый новый скин.": "Every new skin starts from it.", "Настройки сохраняются сразу.": "Settings are saved instantly.", "Шаблон сохранён ✓": "Template saved ✓", "Сначала открой скин": "Open a skin first", "Стандартный вернулся ✓": "Default restored ✓", "Цвета: клавиши 1–9 или Ctrl + колёсико": "Colors: keys 1–9 or Ctrl + scroll", "Сохранить текущий цвет (правый клик по своему цвету удаляет)": "Save current color (right-click a saved color to remove)", "нажми клавишу": "press a key", "Вперёд": "Forward", "Назад": "Back", "Влево": "Left", "Вправо": "Right", "Вверх": "Up", "Вниз": "Down", "Левый Shift": "Left Shift", "Правый Shift": "Right Shift", "Левый Ctrl": "Left Ctrl", "Правый Ctrl": "Right Ctrl", "Пробел": "Space", "Голова": "Head", "Туловище": "Body", "Тело": "Body", "Правая рука": "Right arm", "Левая рука": "Left arm", "Правая нога": "Right leg", "Левая нога": "Left leg", "П. рука": "R. arm", "Л. рука": "L. arm", "П. нога": "R. leg", "Л. нога": "L. leg", "левый бок": "left side", "правый бок": "right side", "верх": "top", "низ": "bottom", "спереди": "front", "сзади": "back", "второй слой": "outer layer", "скрыть или показать": "hide or show", "Руки": "Arms", "Нужен скин размером 64×64.": "The skin must be 64×64.", "Не получилось сохранить": "Could not save", "Не получилось удалить": "Could not delete", "Мой скин": "My skin", "Язык": "Language", "Открыть папку переводов": "Open translations folder"};
+const saved_cfg=(() => { try { return JSON.parse(localStorage.getItem('cfg'))||{}; } catch { return {}; } })();
+const LANG=saved_cfg.lang||'en';
+const custom=(() => { try { return window.disk?.langs?.(Object.values(EN))||{}; } catch { return {}; } })();
+function tr(text) {
+  if (LANG==='ru' || !/[а-яё]/i.test(text)) return text;
+  const key=text.trim();
+  if (Object.hasOwn(EN,key)) return text.replace(key, custom[LANG]?.[EN[key]] || EN[key]);
+  let m;
+  if ((m=key.match(/^(.+) · Редактор скинов$/))) return m[1]+' · '+tr('Редактор скинов');
+  if ((m=key.match(/^(.+) \(([^()]*)\)$/))) return tr(m[1])+' ('+tr(m[2])+')';
+  if ((m=key.match(/^(.+?)(: |, )(.+)$/))) return tr(m[1])+m[2]+tr(m[3]);
+  if ((m=key.match(/^(.+) 2$/))) return tr(m[1])+' 2';
+  return text;
+}
+
+
+// Скин хранится в маленькой картинке 64×64
+const skin = document.createElement('canvas');
+skin.width = skin.height = 64;
+const ctx = skin.getContext('2d');
+
+// Части тела: название, ширина, высота, глубина, позиция в 3D, место на картинке, место второго слоя, цвет
+const PARTS = [
+  ['Голова',       8, 8,8,  0,28,  0, 0, 32, 0, '#c68c68'],
+  ['Туловище',     8,12,4,  0,18, 16,16, 16,32, '#2f9e9a'],
+  ['Правая рука',  4,12,4, -6,18, 40,16, 40,32, '#b57d5b'],
+  ['Левая рука',   4,12,4,  6,18, 32,48, 48,48, '#b57d5b'],
+  ['Правая нога',  4,12,4, -2, 6,  0,16,  0,32, '#43418f'],
+  ['Левая нога',   4,12,4,  2, 6, 16,48,  0,48, '#43418f']
+];
+
+// Шесть граней коробки на развёртке, в порядке, который ждёт three.js
+function faces(u, v, w, h, d) {
+  return [
+    ['левый бок',  u+d+w,   v+d, d, h],
+    ['правый бок', u,       v+d, d, h],
+    ['верх',       u+d,     v,   w, d],
+    ['низ',        u+d+w,   v,   w, d],
+    ['спереди',    u+d,     v+d, w, h],
+    ['сзади',      u+2*d+w, v+d, w, h]
+  ];
+}
+
+const regions = [], meshes = [];
+// ---------- 3D-модель ----------
+const renderer = new THREE.WebGLRenderer({canvas:$('view'), antialias:true, alpha:true});
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 200);
+
+const texture = new THREE.CanvasTexture(skin);
+texture.magFilter = texture.minFilter = THREE.NearestFilter;
+const material = new THREE.MeshBasicMaterial({map:texture, transparent:true, alphaTest:0.5});
+const outerMat = new THREE.MeshBasicMaterial({map:texture, transparent:true, alphaTest:0.02});
+const model = new THREE.Group();
+const outerGroup = new THREE.Group();
+scene.add(model);
+model.add(outerGroup);
+
+function box(w,h,d,u,v,grow) {
+  const geo = new THREE.BoxGeometry(w+grow, h+grow, d+grow);
+  const uv = geo.attributes.uv;
+  faces(u,v,w,h,d).forEach(([,x,y,fw,fh], i) => {
+    let l = x/64, r = (x+fw)/64, t = 1-y/64, b = 1-(y+fh)/64;
+    if (i === 3) [t, b] = [b, t]; // нижняя грань в Minecraft отражена
+    [[l,t],[r,t],[l,b],[r,b]].forEach(([a,c], j) => uv.setXY(i*4+j, a, c));
+  });
+  return new THREE.Mesh(geo, material);
+}
+
+const STD='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAABQElEQVR4Ae2a2w2DMAxFoeoSjMH+QzAGY1DxEQkB4kJcyyE5SFVLk/hxfM2jpe/ENk3TIqZcDo/j2F9OCB78BPsPdw+A8BIEB4ACggsQ7h4FhJcgOIDeep63xh99nUALWCo4z3O3vt68fXOC3yed9odhyDEXuiarBc4SPfsuNLObzrMArLa3CW8/3/RbzLSsFkjRvznxlEO2ApKBt78f7tXVdYE6b6v1CpjVvlq/99+8AgCwl0Rr++H3At7A1TGBFvCuQOn2UUDpFfKODwV4Ey7dPgoovULe8aEAb8Kl229eAaUXiPggAAEIQAACEIAABCAAAQhAAAIQ+D+Bw/MBVhfq+QD1X511/dP4m/9FCABPJVPbfPMxQPWsNzB1TFH+aQFFqPZxFFB7hVV+KEARqn0cBdReYZUfClCEah9vXgE/Zp4w9cUGmMIAAAAASUVORK5CYII=';
+const DEF={zoom:1, fmt:'hex', picker:'square', auto:'1', speed:5, sens:5, power:24, slim:false, keys:{pen:'KeyB',erase:'KeyE',fill:'KeyG',pick:'KeyI',mirror:'KeyM',noise:'KeyN',dark:'BracketLeft',light:'BracketRight',fly:'KeyF',forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',up:'Space',down:'ShiftLeft'}};
+const read=(k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write=(k,v) => { try { localStorage.setItem(k,JSON.stringify(v)); } catch {} };
+const old=read('cfg',{});
+const cfg={...DEF, ...old, keys:{...DEF.keys, ...old.keys}};
+const store=() => write('cfg',cfg);
+let waiting=null, hsv=[0,.64,.85];
+const colorBtn=$('color'); let current='#d9534f';
+function hexOf([h,sat,v]) {
+  return '#'+[5,3,1].map(n => { const k=(n+h/60)%6; return Math.round(255*v*(1-sat*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0'); }).join('');
+}
+function toHsv(c) {
+  const [r,g,b]=[1,3,5].map(i => parseInt(c.slice(i,i+2),16)/255), v=Math.max(r,g,b), d=v-Math.min(r,g,b);
+  const h=!d?0: v===r?((g-b)/d+6)%6 : v===g?(b-r)/d+2 : (r-g)/d+4;
+  return [h*60, v?d/v:0, v];
+}
+function fmt(c) {
+  const rgb=[1,3,5].map(i => parseInt(c.slice(i,i+2),16));
+  if (cfg.fmt==='rgb') return rgb.join(', ');
+  if (cfg.fmt!=='hsl') return c;
+  const [h,sat,v]=toHsv(c), l=v*(1-sat/2), sl=l===0||l===1 ? 0 : (v-l)/Math.min(l,1-l);
+  return Math.round(h)+', '+Math.round(sl*100)+'%, '+Math.round(l*100)+'%';
+}
+function parse(text) {
+  const t=text.trim().toLowerCase();
+  if (/^#?[0-9a-f]{6}$/.test(t)) return '#'+t.replace('#','');
+  const n=(t.match(/\d+(\.\d+)?/g)||[]).map(Number);
+  if (n.length!==3) return null;
+  if (cfg.fmt==='hsl') {
+    const l=Math.min(n[2],100)/100, v=l+Math.min(n[1],100)/100*Math.min(l,1-l);
+    return hexOf([n[0]%360, v ? 2*(1-l/v) : 0, v]);
+  }
+  return n.every(x => x<=255) ? '#'+n.map(x => Math.round(x).toString(16).padStart(2,'0')).join('') : null;
+}
+// Круг оттенков и треугольник: сверху чёрный, слева белый, справа чистый цвет
+const TRI=[[197,162],[39,162],[118,26]]; // цвет, белый, чёрный
+function weights(x,y) {
+  const [[ax,ay],[bx,by],[cx,cy]]=TRI, d=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+  const a=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/d, b=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/d;
+  return [a,b,1-a-b];
+}
+function drawWheel() {
+  const el=$('wheel'), k=window.devicePixelRatio||1, size=Math.round(236*k);
+  if (el.width!==size) el.width=el.height=size;
+  el.style.width=el.style.height='236px';
+  const g=el.getContext('2d'), [h,sat,v]=hsv;
+  g.setTransform(k,0,0,k,0,0); g.clearRect(0,0,236,236);
+  // кольцо: плавный градиент по кругу
+  const ring=g.createConicGradient(Math.PI,118,118);
+  for (let n=0;n<=6;n++) ring.addColorStop(n/6, hexOf([n*60%360,1,1]));
+  g.fillStyle=ring; g.beginPath(); g.arc(118,118,116,0,Math.PI*2); g.arc(118,118,94,0,Math.PI*2,true); g.fill();
+  // треугольник: чёрная основа, поверх складываются чистый цвет и белый
+  const tri=fill => { g.fillStyle=fill; g.beginPath(); TRI.forEach(p => g.lineTo(...p)); g.closePath(); g.fill(); };
+  tri('#000');
+  g.globalCompositeOperation='lighter';
+  for (const [n,color] of [[0,hexOf([h,1,1])],[1,'#ffffff']]) {
+    const [px,py]=TRI[n], [[x1,y1],[x2,y2]]=TRI.filter((_,m) => m!==n);
+    const t=((px-x1)*(x2-x1)+(py-y1)*(y2-y1))/((x2-x1)**2+(y2-y1)**2);
+    const grad=g.createLinearGradient(x1+t*(x2-x1), y1+t*(y2-y1), px, py);
+    grad.addColorStop(0,'#000'); grad.addColorStop(1,color); tri(grad);
+  }
+  g.globalCompositeOperation='source-over';
+  const angle=(h-180)*Math.PI/180, a=sat*v, b=v-a;
+  const marks=[[118+105*Math.cos(angle), 118+105*Math.sin(angle)],
+    [0,1].map(n => a*TRI[0][n]+b*TRI[1][n]+(1-v)*TRI[2][n])];
+  for (const [x,y] of marks) for (const [rad,col] of [[7,'#000'],[5,'#fff']]) {
+    g.lineWidth=2; g.strokeStyle=col; g.beginPath(); g.arc(x,y,rad,0,7); g.stroke();
+  }
+}
+function showColor() {
+  colorBtn.style.background=current; $('hex').value=fmt(current);
+  const ring=cfg.picker==='ring';
+  $('wheel').hidden=!ring; $('sv').hidden=$('hue').hidden=ring;
+  if (ring) return drawWheel(); $('hue').value=hsv[0];
+  const c=$('sv').getContext('2d');
+  c.fillStyle=hexOf([hsv[0],1,1]); c.fillRect(0,0,236,150);
+  for (const [x2,y2,a,b] of [[236,0,'#fff','#fff0'],[0,150,'#0000','#000']]) {
+    const g=c.createLinearGradient(0,0,x2,y2); g.addColorStop(0,a); g.addColorStop(1,b);
+    c.fillStyle=g; c.fillRect(0,0,236,150);
+  }
+  for (const [rad,col] of [[7,'#000'],[5,'#fff']]) { c.lineWidth=2; c.strokeStyle=col; c.beginPath(); c.arc(hsv[1]*236,(1-hsv[2])*150,rad,0,7); c.stroke(); }
+}
+Object.defineProperty(colorBtn,'value',{get:() => current, set:v => { current=v; hsv=toHsv(v); showColor(); }});
+colorBtn.value=current;
+const view = $('view'), sheet = $('sheet'), s = sheet.getContext('2d');
+let tool='pen', layer='both', mirror=false, painting=false, flying=false;
+let yaw=0.5, pitch=0.1, dist=65, turning=null;
+const history=[], future=[], hidden=new Set(), keys=new Set(), recent=[];
+
+const render = () => renderer.render(scene, camera);
+function orbit() {
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist);
+  camera.lookAt(0,0,0); render();
+}
+function render3d() { texture.needsUpdate = true; render(); }
+function visibility() {
+  for (const m of meshes) if (m.children[0]) m.children[0].visible = $('grid').classList.contains('on') && m.userData.outer === (layer==='outer');
+  for (const m of meshes) m.visible = !hidden.has(m.userData.part) && (!m.userData.outer || ($('outer').checked && layer !== 'base'));
+  render();
+}
+new ResizeObserver(() => {
+  const w=view.clientWidth, h=view.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); render();
+}).observe($('stage'));
+
+function draw() {
+  s.clearRect(0,0,640,640);
+  s.imageSmoothingEnabled = false;
+  for (const r of regions) s.drawImage(skin, r.x,r.y,r.w,r.h, r.x*10,r.y*10,r.w*10,r.h*10);
+  if ($('grid').classList.contains('on')) {
+    s.strokeStyle='rgba(128,128,128,.28)'; s.lineWidth=1; s.beginPath();
+    for (let i=0;i<=640;i+=10) { s.moveTo(i+.5,0); s.lineTo(i+.5,640); s.moveTo(0,i+.5); s.lineTo(640,i+.5); }
+    s.stroke();
+  }
+  for (const r of regions) {
+    if (r.outer && layer==='base') continue;
+    s.strokeStyle = r.outer ? '#b57bff' : '#3BA55D';
+    s.strokeRect(r.x*10+.5, r.y*10+.5, r.w*10, r.h*10);
+  }
+  if ($('labels').classList.contains('on')) {
+    s.font='bold 10px sans-serif'; s.textAlign='center'; s.textBaseline='middle'; s.lineWidth=3;
+    for (const r of regions) {
+      if (r.face!==4 || (r.outer && layer==='base')) continue;
+      const text=['Голова','Тело','П. рука','Л. рука','П. нога','Л. нога'][r.part] + (r.outer?' 2':'');
+      const x=(r.x+r.w/2)*10, y=(r.y+r.h/2)*10;
+      s.globalAlpha=0.75; s.strokeStyle='#000'; s.strokeText(tr(text),x,y,r.w*10);
+      s.fillStyle=r.outer?'#d9b8ff':'#fff'; s.fillText(tr(text),x,y,r.w*10); s.globalAlpha=1;
+    }
+    s.lineWidth=1;
+  }
+  render3d();
+}
+const snap = () => ctx.getImageData(0,0,64,64);
+function remember() {
+  history.push(snap()); future.length=0;
+  if (history.length > 50) history.shift();
+  if (tool==='pen' || tool==='fill') {
+    const c=$('color').value, i=recent.indexOf(c);
+    if (i>=0) recent.splice(i,1);
+    recent.unshift(c); recent.length=Math.min(recent.length,8);
+    $('recent').replaceChildren(...recent.map(c => {
+      const b=document.createElement('button'); b.style.background=c; b.title=c;
+      b.onclick=() => $('color').value=c; return b;
+    }));
+  }
+}
+function position(e) {
+  const b=sheet.getBoundingClientRect();
+  return [e.clientX-b.left, e.clientY-b.top].map(n => Math.max(0,Math.min(63,Math.floor(n/b.width*64))));
+}
+const regionAt = (x,y) => regions.find(r => x>=r.x && x<r.x+r.w && y>=r.y && y<r.y+r.h);
+const editable = r => r && (layer==='both' || r.outer===(layer==='outer'));
+
+// Заливка не выходит за пределы одной грани
+function fill(x, y) {
+  const r = regionAt(x,y);
+  if (!r) return;
+  const img = ctx.getImageData(r.x, r.y, r.w, r.h);
+  const key = i => img.data.slice(i*4, i*4+4).join();
+  const start = (y-r.y)*r.w + (x-r.x), target = key(start);
+  const stack = [start], seen = new Set();
+  ctx.fillStyle = $('color').value;
+  while (stack.length) {
+    const i = stack.pop();
+    if (seen.has(i) || key(i) !== target) continue;
+    seen.add(i);
+    const cx = i % r.w, cy = Math.floor(i / r.w);
+    dot(r.x+cx, r.y+cy);
+    if (cx > 0) stack.push(i-1);
+    if (cx < r.w-1) stack.push(i+1);
+    if (cy > 0) stack.push(i-r.w);
+    if (cy < r.h-1) stack.push(i+r.w);
+  }
+}
+
+const stroke=new Set(); // чтобы шум не менялся, пока водишь по тому же пикселю
+function ink() {
+  const c=$('color').value;
+  if (!$('noise').classList.contains('on')) return c;
+  const d=Math.round((Math.random()-.5)*cfg.power);
+  return '#'+[1,3,5].map(i => Math.max(0,Math.min(255,parseInt(c.slice(i,i+2),16)+d)).toString(16).padStart(2,'0')).join('');
+}
+function dot(x,y) {
+  ctx.clearRect(x,y,1,1);
+  ctx.globalAlpha = regionAt(x,y).outer ? $('alpha').value/100 : 1;
+  ctx.fillStyle=ink(); ctx.fillRect(x,y,1,1); ctx.globalAlpha=1;
+}
+function paint(x, y) {
+  if (tool==='fill') fill(x,y);
+  else if (tool==='erase') ctx.clearRect(x,y,1,1);
+  else if (!stroke.has(x+','+y)) { stroke.add(x+','+y); dot(x,y); }
+}
+function apply(x, y) {
+  const r=regionAt(x,y);
+  if (!editable(r)) return;
+  if (tool==='pick') {
+    const [cr,g,b,a]=ctx.getImageData(x,y,1,1).data;
+    if (a) $('color').value='#'+[cr,g,b].map(n => n.toString(16).padStart(2,'0')).join('');
+    return;
+  }
+  paint(x,y);
+  if (mirror) {
+    const part=[0,1,3,2,5,4][r.part], face=r.face<2 ? 1-r.face : r.face;
+    const t=regions.find(q => q.part===part && q.face===face && q.outer===r.outer);
+    paint(t.x+t.w-1-(x-r.x), t.y+y-r.y);
+  }
+  draw();
+}
+function start() { stroke.clear(); if (tool!=='pick') remember(); painting = tool==='pen' || tool==='erase'; }
+
+sheet.onpointerdown = e => {
+  if (e.button) return;
+  sheet.setPointerCapture(e.pointerId); start(); apply(...position(e));
+};
+sheet.onpointermove = e => {
+  const p=position(e);
+  $('hint').textContent = regionAt(...p)?.name || 'Пустое место: в игре не видно.';
+  if (painting) apply(...p);
+};
+
+// Какой пиксель скина под курсором в 3D
+const ray = new THREE.Raycaster();
+function pixel3d(nx, ny) {
+  camera.updateMatrixWorld(); scene.updateMatrixWorld();
+  ray.setFromCamera({x:nx, y:ny}, camera);
+  for (const hit of ray.intersectObjects(meshes.filter(m => m.visible))) {
+    const {part,outer}=hit.object.userData;
+    if (layer==='outer' && !outer) continue;
+    const r=regions.find(q => q.part===part && q.outer===outer && q.face===Math.floor(hit.faceIndex/2));
+    const x=Math.max(r.x, Math.min(r.x+r.w-1, Math.floor(hit.uv.x*64)));
+    const y=Math.max(r.y, Math.min(r.y+r.h-1, Math.floor((1-hit.uv.y)*64)));
+    if (outer && layer==='both' && !ctx.getImageData(x,y,1,1).data[3]) continue;
+    return [x,y];
+  }
+}
+function pointer(e) {
+  if (flying) return pixel3d(0,0);
+  const b=view.getBoundingClientRect();
+  return pixel3d((e.clientX-b.left)/b.width*2-1, 1-(e.clientY-b.top)/b.height*2);
+}
+view.oncontextmenu = e => e.preventDefault();
+view.onpointerdown = e => {
+  const p=pointer(e);
+  if (e.button===0 && p) { start(); apply(...p); }
+  else if (!flying) turning=[e.clientX,e.clientY];
+  if (!flying) view.setPointerCapture(e.pointerId);
+};
+document.onpointerup = document.onpointercancel = () => { painting=false; turning=null; };
+document.onmousemove = e => {
+  if (flying) {
+    camera.rotation.y -= e.movementX*cfg.sens*0.0005;
+    camera.rotation.x = Math.max(-1.5, Math.min(1.5, camera.rotation.x-e.movementY*cfg.sens*0.0005));
+  } else if (turning) {
+    yaw -= (e.clientX-turning[0])*0.01;
+    pitch = Math.max(-1.4, Math.min(1.4, pitch+(e.clientY-turning[1])*0.01));
+    turning=[e.clientX,e.clientY]; orbit();
+  }
+  if (painting && e.target===view) { const p=pointer(e); if (p) apply(...p); }
+};
+view.onwheel = e => { e.preventDefault(); if (!flying && !e.shiftKey && !e.ctrlKey) { dist=Math.max(20,Math.min(120,dist+e.deltaY*0.04)); orbit(); } };
+
+// Режим полёта
+$('flyBtn').onclick = () => { $('flyBtn').blur(); view.requestPointerLock(); };
+document.onpointerlockchange = () => {
+  flying = document.pointerLockElement===view;
+  $('stage').classList.toggle('fly',flying);
+  $('help').textContent = flying ? 'WASD летать, пробел вверх, Shift вниз, ЛКМ рисовать, Esc выйти.' : 'ЛКМ по модели рисует. ПКМ или перетаскивание фона вращает, колёсико приближает.';
+  keys.clear();
+  if (flying) { camera.rotation.reorder('YXZ'); fly(); }
+  else {
+    painting=false;
+    const p=camera.position; dist=Math.max(20,Math.min(120,p.length()));
+    yaw=Math.atan2(p.x,p.z); pitch=Math.asin(p.y/p.length()); orbit();
+  }
+};
+function fly() {
+  if (!flying) return;
+  const axis=(a,b) => keys.has(a)-keys.has(b);
+  camera.translateZ(axis(cfg.keys.back,cfg.keys.forward)*cfg.speed/10);
+  camera.translateX(axis(cfg.keys.right,cfg.keys.left)*cfg.speed/10);
+  camera.position.y += axis(cfg.keys.up,cfg.keys.down)*cfg.speed/10;
+  camera.position.clampLength(0,120);
+  render();
+  if (painting) { const p=pixel3d(0,0); if (p) apply(...p); }
+  requestAnimationFrame(fly);
+}
+
+function setTool(name) {
+  tool = name;
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === name));
+}
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+
+function step(from,to) {
+  const img=from.pop();
+  if (img) { to.push(snap()); ctx.putImageData(img,0,0); draw(); }
+}
+const undo=() => step(history,future), redo=() => step(future,history);
+$('undo').onclick=undo; $('redo').onclick=redo;
+const toggleMirror=() => { mirror=!mirror; $('mirror').classList.toggle('on',mirror); };
+$('mirror').onclick=toggleMirror;
+let beforeAlt=null;
+const releaseAlt=() => { if (beforeAlt) setTool(beforeAlt); beforeAlt=null; };
+window.onblur=releaseAlt;
+document.onkeydown = e => {
+  if (e.key==='Alt') { e.preventDefault(); if (!beforeAlt) { beforeAlt=tool; painting=false; setTool('pick'); } return; }
+  if (waiting) { e.preventDefault(); if (e.code!=='Escape') cfg.keys[waiting]=e.code; waiting=null; store(); showBinds(); return; }
+  if (e.code==='Escape') document.querySelectorAll('.pop').forEach(p => p.classList.remove('open'));
+  if (e.target.matches('input[type=text]') || !$('home').hidden) return;
+  if ((e.ctrlKey||e.metaKey) && e.code==='KeyS') { e.preventDefault(); saveProject(); return; }
+  if (e.ctrlKey || e.metaKey) {
+    if (e.code==='KeyZ') { e.preventDefault(); undo(); }
+    if (e.code==='KeyY') { e.preventDefault(); redo(); }
+    return;
+  }
+  keys.add(e.code);
+  if (flying && e.code==='Space') e.preventDefault();
+  const act=Object.keys(cfg.keys).find(k => cfg.keys[k]===e.code);
+  if (!act && /^(Digit|Numpad)[1-9]$/.test(e.code)) $('palette').children[e.code.slice(-1)-1]?.click();
+  if (['pen','erase','fill','pick'].includes(act)) setTool(act);
+  if (act==='mirror') toggleMirror();
+  if (act==='noise') toggleNoise();
+  if (act==='dark') shade(-1);
+  if (act==='light') shade(1);
+  if (act==='fly') flying ? document.exitPointerLock() : view.requestPointerLock();
+};
+document.onkeyup = e => { if (e.key==='Alt') { e.preventDefault(); releaseAlt(); } keys.delete(e.code); };
+
+function choose(attr, el) { document.querySelectorAll('['+attr+']').forEach(b => b.classList.toggle('on',b===el)); }
+document.querySelectorAll('[data-layer]').forEach(b => b.onclick=() => { layer=b.dataset.layer; choose('data-layer',b); visibility(); draw(); });
+document.querySelectorAll('[data-win]').forEach(b => b.onclick=() => { main.className=b.dataset.win; fit(); choose('data-win',b); });
+$('outer').onchange=visibility;
+const lineMat = new THREE.LineBasicMaterial({color:0x808080, transparent:true, opacity:0.45});
+function build(slim) {
+  for (const m of meshes) { m.parent.remove(m); m.geometry.dispose(); }
+  meshes.length = regions.length = 0;
+  for (const i of [2,3]) { PARTS[i][1] = slim?3:4; PARTS[i][4] = (i===2?-1:1)*(slim?5.5:6); }
+  for (const [part,[name,w,h,d,px,py,u,v,u2,v2]] of PARTS.entries()) {
+    for (const outer of [false,true]) {
+      const U=outer?u2:u, V=outer?v2:v, list=faces(U,V,w,h,d);
+      list.forEach(([side,x,y,fw,fh],face) => regions.push({part, face, outer, x, y, w:fw, h:fh, name:name+', '+side+(outer?' (второй слой)':'')}));
+      const m=box(w,h,d,U,V,outer?0.5:0);
+      if (outer) m.material=outerMat;
+      m.position.set(px,py-16,0); m.userData={part,outer};
+      const pos=m.geometry.attributes.position, pts=[];
+      list.forEach(([,,,fw,fh],f) => {
+        const [tl,tr,bl,br]=[0,1,2,3].map(n => new THREE.Vector3().fromBufferAttribute(pos,f*4+n));
+        for (let k=0;k<=fw;k++) pts.push(tl.clone().lerp(tr,k/fw), bl.clone().lerp(br,k/fw));
+        for (let k=0;k<=fh;k++) pts.push(tl.clone().lerp(bl,k/fh), tr.clone().lerp(br,k/fh));
+      });
+      const lines=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineMat);
+      lines.scale.setScalar(1.002); m.add(lines);
+      meshes.push(m); (outer?outerGroup:model).add(m);
+    }
+  }
+}
+build(false);
+// Схема тела: номер части, x, y, ширина, высота (зазор везде 2px)
+for (const [part,x,y,w,h] of [[0,14,0,26,26],[2,0,28,12,36],[1,14,28,26,36],[3,42,28,12,36],[4,14,66,12,36],[5,28,66,12,36]]) {
+  const b=document.createElement('button');
+  Object.assign(b.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+  b.title=PARTS[part][0]+': скрыть или показать';
+  b.onclick=() => { hidden.has(part) ? hidden.delete(part) : hidden.add(part); b.classList.toggle('off'); visibility(); };
+  $('body').append(b);
+}
+// Развёртка всегда помещается в окно
+const main=document.querySelector('main');
+function fit() {
+  const free=main.clientWidth-($('tools')?.offsetWidth||0)-10;
+  const width=main.classList.contains('only2d') ? free-($('right').offsetWidth+10) : free*0.56;
+  sheet.style.width=Math.max(200, Math.min(main.clientHeight-48, width-18))+'px';
+}
+new ResizeObserver(fit).observe(main);
+const toggleNoise=() => $('noise').classList.toggle('on');
+$('noise').onclick=toggleNoise;
+$('grid').onclick=() => { $('grid').classList.toggle('on'); visibility(); draw(); };
+function pickSv(e) {
+  const b=$('sv').getBoundingClientRect(), clamp=n => Math.max(0,Math.min(1,n));
+  hsv=[hsv[0], clamp((e.clientX-b.left)/b.width), 1-clamp((e.clientY-b.top)/b.height)];
+  current=hexOf(hsv); showColor();
+}
+$('sv').onpointerdown=e => { $('sv').setPointerCapture(e.pointerId); pickSv(e); };
+$('sv').onpointermove=e => { if (e.buttons) pickSv(e); };
+$('hue').oninput=() => { hsv[0]=+$('hue').value; current=hexOf(hsv); showColor(); };
+$('hex').onchange=() => { const c=parse($('hex').value); c ? colorBtn.value=c : showColor(); };
+let zone=null;
+function pickWheel(e) {
+  const box=$('wheel').getBoundingClientRect(), x=(e.clientX-box.left)*236/box.width, y=(e.clientY-box.top)*236/box.height;
+  if (zone==='ring') hsv=[(Math.atan2(y-118,x-118)*180/Math.PI+540)%360, hsv[1], hsv[2]];
+  else {
+    let [a,b,k]=weights(x,y).map(n => Math.max(0,n));
+    const sum=a+b+k, v=Math.min(1,(a+b)/sum);
+    hsv=[hsv[0], a+b ? a/(a+b) : 0, v];
+  }
+  current=hexOf(hsv); showColor();
+}
+$('wheel').onpointerdown=e => {
+  const box=$('wheel').getBoundingClientRect();
+  zone=Math.hypot(e.clientX-box.left-box.width/2, e.clientY-box.top-box.height/2) > box.width*0.4 ? 'ring' : 'tri';
+  $('wheel').setPointerCapture(e.pointerId); pickWheel(e);
+};
+$('wheel').onpointermove=e => { if (e.buttons) pickWheel(e); };
+colorBtn.onclick=() => {
+  const p=$('picker'); p.classList.toggle('open');
+  const b=colorBtn.getBoundingClientRect();
+  p.style.left=(b.right+8)+'px'; p.style.top=Math.max(8,Math.min(b.top,innerHeight-p.offsetHeight-8))+'px';
+};
+$('gear').onclick=() => $('settings').classList.toggle('open');
+
+function swatch(c) { const b=document.createElement('button'); b.style.background=c; b.title=c; b.onclick=() => colorBtn.value=c; return b; }
+function showSaved() {
+  for (const id of ['saved','mine']) if ($(id)) $(id).replaceChildren(...read('saved',[]).slice(0,id==='mine'?8:30).map(c => {
+    const b=swatch(c);
+    b.oncontextmenu=e => { e.preventDefault(); write('saved',read('saved',[]).filter(x => x!==c)); showSaved(); };
+    return b;
+  }));
+  if ($('mine')) {
+    const plus=document.createElement('button');
+    plus.id='plus'; plus.textContent='+'; plus.title='Сохранить текущий цвет (правый клик по своему цвету удаляет)';
+    plus.onclick=() => $('keep').click();
+    $('mine').append(plus);
+  }
+}
+$('keep').onclick=() => { write('saved',[...new Set([current,...read('saved',[])])].slice(0,30)); showSaved(); };
+showSaved();
+for (const c of ['#000000','#ffffff','#8a919e','#f1c27d','#c68642','#8d5524','#4a2f1b','#d9534f','#f0a030','#f5d547','#3ba55d','#2f9e9a','#3b6fd9','#7b4fc9','#e06c9f']) $('palette').append(swatch(c));
+
+function shade(dir) {
+  let [h,sat,v]=toHsv(current);
+  const diff=((dir<0?250:55)-h+540)%360-180;
+  if (sat) h=(h+Math.sign(diff)*Math.min(8,Math.abs(diff))+360)%360;
+  if (dir<0) v=Math.max(0,v-.08);
+  else if (v<1) v=Math.min(1,v+.08);
+  else sat=Math.max(0,sat-.1);
+  colorBtn.value=hexOf([h,sat,v]);
+}
+$('dark').onclick=() => shade(-1); $('light').onclick=() => shade(1);
+let slot=-1;
+document.addEventListener('wheel', e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  const list=$('palette').children;
+  slot=(slot+(e.deltaY>0?1:-1)+list.length)%list.length;
+  if (slot<0) slot=list.length-1;
+  list[slot].click();
+}, {passive:false});
+document.addEventListener('wheel', e => { if (e.shiftKey) shade((e.deltaY||e.deltaX)>0?-1:1); });
+$('labels').onclick=() => { $('labels').classList.toggle('on'); draw(); };
+
+const NAMES={pen:'Карандаш',erase:'Ластик',fill:'Заливка',pick:'Пипетка',mirror:'Зеркало',noise:'Шум',dark:'Темнее',light:'Светлее',fly:'Режим полёта',forward:'Вперёд',back:'Назад',left:'Влево',right:'Вправо',up:'Вверх',down:'Вниз'};
+function keyName(code) {
+  const names={BracketLeft:'[',BracketRight:']',ShiftLeft:'Левый Shift',ShiftRight:'Правый Shift',ControlLeft:'Левый Ctrl',ControlRight:'Правый Ctrl',Space:'Пробел',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',Minus:'-',Equal:'=',Backquote:'`',Tab:'Tab',Enter:'Enter',CapsLock:'Caps Lock'};
+  return names[code] || code.replace(/^(Key|Digit)/,'').replace('Numpad','Num ');
+}
+function showTips() {
+  const key=k => keyName(cfg.keys[k]);
+  for (const k of ['pen','erase','fill','pick','mirror','noise','dark','light']) {
+    const b=document.querySelector('[data-tool='+k+']') || $(k);
+    b.title=NAMES[k]+' ('+key(k)+(k==='pick'?' / Alt':'')+')';
+  }
+  $('gear').title='Настройки';
+  $('palette').title='Цвета: клавиши 1–9 или Ctrl + колёсико';
+}
+function showBinds() {
+  showTips();
+  $('binds').replaceChildren(...Object.entries(NAMES).map(([k,n]) => {
+    const row=document.createElement('div'), b=document.createElement('button');
+    row.className='row'; row.append(n,b);
+    b.textContent=waiting===k ? 'нажми клавишу' : keyName(cfg.keys[k]);
+    b.onclick=() => { b.blur(); waiting=k; showBinds(); };
+    return row;
+  }));
+}
+function showSettings() { $('picker-kind').value=cfg.picker; $('fmt').value=cfg.fmt; showColor(); for (const k of ['auto','speed','sens','power']) $(k).value=cfg[k]; showBinds(); }
+for (const k of ['auto','speed','sens','power']) $(k).onchange=() => { cfg[k]=k==='auto'?$(k).value:+$(k).value; store(); };
+$('fmt').onchange=() => { cfg.fmt=$('fmt').value; store(); showColor(); };
+$('picker-kind').onchange=() => { cfg.picker=$('picker-kind').value; store(); showColor(); };
+$('reset').onclick=() => { Object.assign(cfg,DEF,{slim:cfg.slim, keys:{...DEF.keys}}); store(); showSettings(); };
+showSettings();
+
+function setArms(slim) { cfg.slim=slim; store(); build(slim); $('arms').textContent='Руки: '+(slim?3:4)+'px'; visibility(); draw(); }
+$('arms').onclick=() => setArms(!cfg.slim);
+
+// Автосохранение
+let lastSave=Date.now();
+function autosave(force) {
+  if (cfg.auto==='0') return;
+  if (force || (!painting && Date.now()-lastSave >= cfg.auto*1000)) { saveProject(); lastSave=Date.now(); }
+}
+let loaded=false;
+setInterval(() => { if (loaded) autosave(); },1000);
+window.onbeforeunload=() => { if (loaded) autosave(true); };
+
+// Раскладка: сверху проект, слева кисть и цвет, над 3D всё про отображение
+const el=(tag,id,cls,...kids) => { const n=document.createElement(tag); n.id=id; n.className=cls; n.append(...kids); return n; };
+const q=sel => document.querySelector(sel);
+const oldBars=[...document.querySelectorAll('.bar')];
+const top1=el('div','top','',
+  el('div','','group card',$('open').parentElement,$('save')),
+  el('div','','group',el('div','','group card',$('undo'),$('redo')), q('[data-win]').parentElement),
+  el('div','','group card',$('gear')));
+const tools=el('aside','tools','card',
+  el('div','','two',...['pen','fill','erase','pick'].map(t => q('[data-tool='+t+']'))),
+  el('hr','',''), $('mirror'), $('noise'), $('dark'), $('light'), el('hr','',''),
+  colorBtn, $('recent'), $('palette'), el('div','mine','two'));
+const viewbar=el('div','viewbar','group', q('[data-layer]').parentElement, $('arms'), $('labels'), $('grid'));
+for (const b of oldBars) b.remove();
+document.body.prepend(top1); main.prepend(tools); $('right').prepend(viewbar);
+$('gear').textContent='⚙'; $('gear').title='Настройки';
+$('palette').className='two'; $('recent').className='two';
+showSaved();
+setTool('pen'); setArms(cfg.slim); orbit(); fit();
+
+$('open').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    if (img.width !== 64 || img.height !== 64) return alert('Нужен скин размером 64×64.');
+    remember();
+    ctx.clearRect(0,0,64,64);
+    ctx.drawImage(img,0,0);
+    URL.revokeObjectURL(img.src);
+    draw();
+  };
+  img.src = URL.createObjectURL(file);
+  e.target.value = '';
+};
+
+$('save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = skin.toDataURL('image/png');
+  a.download = 'skin.png';
+  a.click();
+};
+
+
+// ---------- Проекты ----------
+const files = window.disk || {   // запасной вариант без main.js и preload.js
+  list:() => Object.keys(read('projects',{})), read:n => read('projects',{})[n],
+  write:(n,u) => write('projects',{...read('projects',{}),[n]:u}),
+  remove:n => { const all=read('projects',{}); delete all[n]; write('projects',all); },
+  folder:() => {}, zoom:() => {}
+};
+$('note').textContent = window.disk ? 'Скины лежат в папке «Документы → SkinEditor».' : 'Замени также main.js и добавь preload.js, чтобы скины сохранялись в папку.';
+let project=null;
+function saveProject() {
+  if (!project) return;
+  try { files.write(project, skin.toDataURL()); write('meta',{...read('meta',{}),[project]:cfg.slim}); }
+  catch (err) { alert('Не получилось сохранить: '+err.message); }
+}
+function freeName(text) {
+  const base=text.replace(/[\\/:*?"<>|.]/g,'').trim() || tr('Мой скин');
+  const taken=files.list().map(n => n.toLowerCase());
+  let name=base;
+  for (let n=2; taken.includes(name.toLowerCase()); n++) name=base+' '+n;
+  return name;
+}
+const load = src => new Promise((ok,bad) => { const img=new Image(); img.onload=() => ok(img); img.onerror=bad; img.src=src; });
+async function openProject(name, src) {
+  const img=await load(src || files.read(name));
+  ctx.clearRect(0,0,64,64); ctx.drawImage(img,0,0);
+  history.length=future.length=0;
+  project=name; loaded=true; $('home').hidden=true;
+  document.title=name+' · Редактор скинов';
+  setArms(read('meta',{})[name] ?? cfg.slim);
+  if (src) saveProject();
+  fit();
+}
+// Вид спереди для карточки
+function preview(img) {
+  const c=document.createElement('canvas'); c.width=16; c.height=32;
+  const g=c.getContext('2d');
+  for (const [sx,sy,ox,oy,w,h,x,y] of [[8,8,40,8,8,8,4,0],[20,20,20,36,8,12,4,8],[44,20,44,36,4,12,0,8],[36,52,52,52,4,12,12,8],[4,20,4,36,4,12,4,20],[20,52,4,52,4,12,8,20]]) {
+    g.drawImage(img,sx,sy,w,h,x,y,w,h); g.drawImage(img,ox,oy,w,h,x,y,w,h);
+  }
+  return c;
+}
+function showHome() {
+  if (project) saveProject();
+  project=null; loaded=false; document.title='Редактор скинов'; $('home').hidden=false;
+  $('cards').replaceChildren(...files.list().map(name => {
+    const card=el('div','','card proj'), del=el('button','','','Удалить');
+    del.onclick=async () => {
+      if (!del.dataset.sure) { del.dataset.sure=1; return del.textContent='Точно удалить?'; }
+      try { await files.remove(name); } catch (err) { alert('Не получилось удалить: '+err.message); }
+      showHome();
+    };
+    const open=el('button','','','Открыть'); open.onclick=() => openProject(name);
+    const label=el('span','','',name); label.translate=false;
+    card.append(label, open, del);
+    load(files.read(name)).then(img => { const c=preview(img); c.onclick=open.onclick; card.prepend(c); }).catch(() => {});
+    return card;
+  }));
+}
+$('create').onclick=() => { openProject(freeName($('pname').value), read('template',STD)); $('pname').value=''; };
+$('pname').onkeydown=e => { if (e.key==='Enter') $('create').click(); };
+$('imp').onchange=e => {
+  const f=e.target.files[0]; e.target.value='';
+  if (!f) return;
+  const reader=new FileReader();
+  reader.onload=async () => {
+    const img=await load(reader.result);
+    if (img.width!==64 || img.height!==64) return alert('Нужен скин размером 64×64.');
+    openProject(freeName(f.name.replace(/\.png$/i,'')), reader.result);
+  };
+  reader.readAsDataURL(f);
+};
+$('folder').onclick=() => files.folder();
+$('homeGear').onclick=() => $('gear').click();
+const homeBtn=el('button','','','⌂ Проекты'), saveBtn=el('button','','','Сохранить');
+homeBtn.onclick=showHome; saveBtn.title='Ctrl+S';
+saveBtn.onclick=() => { saveProject(); saveBtn.textContent='Сохранено ✓'; setTimeout(() => saveBtn.textContent='Сохранить',1200); };
+$('open').parentElement.parentElement.prepend(homeBtn, saveBtn);
+
+// ---------- Настройки по вкладкам ----------
+const row=(text,node) => { const l=el('label','','row',text,node); return l; };
+const zoom=el('select','','');
+for (const z of [0.8,0.9,1,1.1,1.25,1.5]) zoom.append(new Option(Math.round(z*100)+'%', z));
+zoom.value=cfg.zoom; files.zoom(cfg.zoom);
+zoom.onchange=() => { cfg.zoom=+zoom.value; store(); files.zoom(cfg.zoom); };
+const setTpl=el('button','','','Сделать открытый скин шаблоном'), clearTpl=el('button','','','Вернуть стандартный шаблон');
+setTpl.onclick=() => { if (project) { write('template',skin.toDataURL()); setTpl.textContent='Шаблон сохранён ✓'; } else setTpl.textContent='Сначала открой скин'; };
+clearTpl.onclick=() => { write('template',null); clearTpl.textContent='Стандартный вернулся ✓'; };
+const tabs={
+  'Общие':[row('Размер интерфейса',zoom), $('auto').parentElement],
+  'Кисть и цвет':[$('power').parentElement, $('fmt').parentElement, $('picker-kind').parentElement],
+  'Управление':[$('speed').parentElement, $('sens').parentElement, $('binds')],
+  'Шаблон':[el('div','','hint','С него начинается каждый новый скин.'), setTpl, clearTpl]
+};
+const head=el('div','','tabs'), pages=[];
+for (const [title,items] of Object.entries(tabs)) {
+  const page=el('div','','tab',...items), b=el('button','',pages.length?'':'on',title);
+  page.hidden=pages.length>0; pages.push(page); head.append(b);
+  b.onclick=() => { pages.forEach(p => p.hidden=p!==page); for (const x of head.children) x.classList.toggle('on',x===b); };
+}
+$('settings').replaceChildren(el('b','','','Настройки'), head, ...pages,
+  el('div','','hint','Настройки сохраняются сразу.'), $('reset'));
+const resetOld=$('reset').onclick;
+$('reset').onclick=() => { resetOld(); zoom.value=cfg.zoom; files.zoom(cfg.zoom); };
+
+// Скин из прошлой версии не теряется
+const previous=read('skin',null);
+if (previous) { try { files.write(freeName('Мой скин'), previous); localStorage.removeItem('skin'); } catch {} }
+showHome();
+
+// Язык в настройках
+const langSel=el('select','',''), names={en:'English', ru:'Русский'};
+for (const [code,d] of Object.entries(custom)) names[code]=d._name||code;
+for (const [code,name] of Object.entries(names)) { const o=new Option(name,code); o.translate=false; langSel.append(o); }
+langSel.value=names[LANG]?LANG:'en';
+langSel.onchange=() => { if (project) saveProject(); project=null; loaded=false; cfg.lang=langSel.value; store(); location.reload(); };
+const langFolder=el('button','','','Открыть папку переводов');
+langFolder.onclick=() => window.disk?.langFolder?.();
+pages[0].prepend(row('Язык',langSel), langFolder);
+
+function translate(node) {
+  if (node.nodeType===3) {
+    if (node.parentElement?.closest('[translate=no],script,style')) return;
+    const t=tr(node.nodeValue); if (t!==node.nodeValue) node.nodeValue=t;
+  } else if (node.nodeType===1) {
+    for (const a of ['title','placeholder']) if (node.hasAttribute(a)) { const v=node.getAttribute(a), t=tr(v); if (t!==v) node.setAttribute(a,t); }
+    node.childNodes.forEach(translate);
+  }
+}
+new MutationObserver(list => {
+  for (const m of list) {
+    if (m.type==='childList') m.addedNodes.forEach(translate);
+    else if (m.type==='attributes') translate(m.target);
+    else translate(m.target);
+  }
+}).observe(document.documentElement,{subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:['title','placeholder']});
+document.documentElement.lang=LANG;
+translate(document.head); translate(document.body);
+const rawAlert=window.alert.bind(window); window.alert=t => rawAlert(tr(t));
+</script>
+</body>
+</html>
